@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Audio Visualizer Player</title>
+
+<style>
+  body {
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background: linear-gradient(135deg, #1e1e2f, #3a0ca3);
+    color: white;
+    overflow: hidden;
+  }
+
+  .card {
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(15px);
+    padding: 40px;
+    border-radius: 20px;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  }
+
+  h1 {
+    margin-bottom: 30px;
+  }
+
+  .buttons {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+  }
+
+  button {
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    border: none;
+    font-size: 20px;
+    font-weight: bold;
+    cursor: pointer;
+    background: linear-gradient(135deg, #4361ee, #7209b7);
+    color: white;
+    transition: 0.3s;
+  }
+
+  button:hover {
+    transform: scale(1.15);
+    box-shadow: 0 0 20px #7209b7;
+  }
+
+  button.active {
+    background: linear-gradient(135deg, #00f5d4, #00bbf9);
+    box-shadow: 0 0 25px #00f5d4;
+  }
+
+  /* Visualizer */
+  #visualizer {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    width: 250px;
+    height: 100px;
+  }
+</style>
+</head>
+
+<body>
+
+<div class="card">
+  <h1>🎧 Audio Player</h1>
+
+  <div class="buttons">
+    <button onclick="playAudio(1)">1</button>
+    <button onclick="playAudio(2)">2</button>
+    <button onclick="playAudio(3)">3</button>
+  </div>
+
+  <!-- Audio Files -->
+  <audio id="audio1" src="aggipetti_macha.mp3"></audio>
+  <audio id="audio2" src="uppal_balu.mp3"></audio>
+  <audio id="audio3" src="gehra_hua_tu_meri_jann.mp3"></audio>
+</div>
+
+<!-- Visualizer -->
+<canvas id="visualizer"></canvas>
+
+<script>
+  let audios = [
+    document.getElementById("audio1"),
+    document.getElementById("audio2"),
+    document.getElementById("audio3")
+  ];
+
+  let buttons = document.querySelectorAll("button");
+
+  const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  const analyser = audioContext.createAnalyser();
+  analyser.fftSize = 64;
+
+  const canvas = document.getElementById("visualizer");
+  const ctx = canvas.getContext("2d");
+
+  // ✅ Store sources (FIX)
+  let sources = audios.map(audio => {
+    let src = audioContext.createMediaElementSource(audio);
+    src.connect(analyser);
+    return src;
+  });
+
+  analyser.connect(audioContext.destination);
+
+  function playAudio(index) {
+    audioContext.resume();
+
+    let selectedAudio = audios[index - 1];
+    let btn = buttons[index - 1];
+
+    // Toggle play/pause (NEW FEATURE 🔥)
+    if (!selectedAudio.paused) {
+      selectedAudio.pause();
+      btn.classList.remove("active");
+      return;
+    }
+
+    // Stop others
+    audios.forEach((audio, i) => {
+      if (i !== index - 1) {
+        audio.pause();
+        audio.currentTime = 0;
+        buttons[i].classList.remove("active");
+      }
+    });
+
+    selectedAudio.play();
+    btn.classList.add("active");
+
+    visualize();
+  }
+
+  function visualize() {
+    const bufferLength = analyser.frequencyBinCount;
+    const dataArray = new Uint8Array(bufferLength);
+
+    function draw() {
+      requestAnimationFrame(draw);
+
+      analyser.getByteFrequencyData(dataArray);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      let barWidth = (canvas.width / bufferLength) * 2;
+      let x = 0;
+
+      for (let i = 0; i < bufferLength; i++) {
+        let barHeight = dataArray[i];
+
+        ctx.fillStyle = "rgb(" + (barHeight + 100) + ",50,200)";
+        ctx.fillRect(x, canvas.height - barHeight / 2, barWidth, barHeight / 2);
+
+        x += barWidth + 2;
+      }
+    }
+
+    draw();
+  }
+</script>
+
+</body>
+</html>
